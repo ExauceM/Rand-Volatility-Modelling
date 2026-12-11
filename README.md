@@ -1,33 +1,39 @@
 # Rand Volatility Modelling
 
-Modelling and forecasting the volatility of the South African rand against the US dollar, comparing four models of increasing sophistication.
+Forecasting the daily volatility of the South African rand (USD/ZAR) with rolling-window, EWMA and GARCH-family models, and comparing their out-of-sample accuracy over 2019–2026.
 
-**Status:** work in progress. Data, exploratory analysis and model fitting are complete; the out-of-sample forecast comparison is next.
+## Overview
+
+The rand is one of the most volatile emerging-market currencies, and its swings are driven heavily by global risk sentiment and domestic political shocks. This project asks two questions:
+
+1. What does the volatility of the rand look like statistically: how fat are its tails, how persistent are its shocks, and does weakening move volatility more than strengthening?
+2. Which volatility model forecasts it best one day ahead?
+
+Five models are compared: a 60-day rolling standard deviation, RiskMetrics EWMA, GARCH(1,1), GJR-GARCH and GARCH(1,1) with Student-t errors.
 
 ## Data
 
-Daily ZAR/USD spot exchange rate (series DEXSFUS) from FRED, Federal Reserve Bank of St. Louis, loaded directly by the script. Returns are daily log returns.
+- **Source:** FRED series DEXSFUS (South African rand per US dollar, daily noon buying rates in New York).
+- **Cleaning:** missing values (blank entries on holidays) are dropped.
+- **Returns:** daily log returns, rₜ = ln(Sₜ / Sₜ₋₁). A positive return means the rand weakened.
+- **Split:** chronological, with no shuffling.
+  - Training: up to 31 December 2018
+  - Test: 1 January 2019 onward
 
-## Exploratory analysis
+Two training samples are used for the GARCH models: the full history, and a sample starting on 13 March 1995, the day South Africa abolished the financial rand and unified its dual exchange rate system.
 
-- Daily returns show clear volatility clustering, with calm and turbulent periods.
-- The return distribution has fat tails compared with a normal distribution.
-- Returns show little autocorrelation, but squared returns show strong, slowly decaying autocorrelation: the size of moves is predictable even though their direction is not. This motivates modelling volatility directly.
+## Exploratory Analysis
+
+- **Fat tails.** Excess kurtosis of daily returns is 13.6, far above the normal distribution's 0. Extreme moves happen much more often than a normal model allows.
+- **Volatility clustering.** Raw returns show almost no autocorrelation, but squared returns are strongly autocorrelated for many lags. Calm periods follow calm periods and turbulent periods follow turbulent ones, which is exactly what GARCH models are built to capture.
+
+![ACF of returns vs squared returns](figures/acf_returns_vs_squared.png)
 
 ## Models
 
-| Model | Description |
-|---|---|
-| Rolling 60-day standard deviation | Equal weight on the last 60 days |
-| EWMA | Exponentially weighted, λ = 0.94 (RiskMetrics) |
-| GARCH(1,1) | Volatility mean-reverts to a long-run level; parameters estimated by maximum likelihood |
-| GJR-GARCH | Adds an asymmetric term, testing whether rand weakening raises volatility more than strengthening |
-
-Training period: up to 31 December 2018. Test period: 2019 onwards, including the March 2020 COVID shock. GARCH parameters are estimated on the training period only; all forecasts are one day ahead and use only information available beforehand.
-
-## Running the code
-
-```
-pip install -r requirements.txt
-python rand_volatility.py
-```
+| Model | Variance equation | Notes |
+|---|---|---|
+| Rolling 60-day | sample variance of the last 60 returns | Equal weights, sharp drop-off after 60 days |
+| EWMA | σ²ₜ = λσ²ₜ₋₁ + (1 − λ)r²ₜ₋₁ | λ = 0.94 (RiskMetrics), nothing estimated |
+| GARCH(1,1) | σ²ₜ = ω + αr²ₜ₋₁ + βσ²ₜ₋₁ | Normal errors |
+| GJR-GARCH(1,1) | σ²ₜ = ω + (α + γIₜ₋₁)r²ₜ₋₁ +
